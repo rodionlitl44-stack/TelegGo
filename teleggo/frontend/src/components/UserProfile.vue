@@ -9,7 +9,7 @@ const copied = ref('')
 let copiedTimer: ReturnType<typeof setTimeout> | undefined
 
 const showGiftPicker = ref(false)
-const selectedGiftId = ref<number | null>(null)
+const selectedGiftId = ref<string | null>(null)
 const giftText = ref('')
 const viewingGift = ref<ProfileGift | null>(null)
 
@@ -103,6 +103,12 @@ function giftSenderInitials(gift: ProfileGift) {
   return '?'
 }
 
+function giftSenderAvatar(gift: ProfileGift) {
+  if (gift.senderUserId) return tg.userAvatars[gift.senderUserId] || tg.profiles[gift.senderUserId]?.avatarUrl
+  if (gift.senderChatId) return tg.chats[gift.senderChatId]?.avatarUrl
+  return undefined
+}
+
 function canOpenGiftSender(gift: ProfileGift) {
   return !!gift.senderUserId
 }
@@ -165,7 +171,7 @@ async function copyValue(value: string | undefined) {
         :animate="{ x: 0, opacity: 1 }"
         :exit="{ x: 44, opacity: 0 }"
         :transition="{ type: 'spring', stiffness: 340, damping: 32 }"
-        class="fixed bottom-0 right-0 top-11 z-[45] flex w-[320px] max-w-full flex-col overflow-hidden rounded-l-[22px] border-l border-t border-white/10 bg-[#101014] shadow-[-30px_0_80px_rgba(0,0,0,0.6)]"
+        class="fixed bottom-0 right-0 top-11 z-[45] flex w-[320px] max-w-full flex-col overflow-hidden rounded-l-[22px] border-l border-t border-white/[0.08] bg-[#111114] shadow-[-30px_0_80px_rgba(0,0,0,0.6)]"
       >
         <!-- Panel header -->
         <div class="flex shrink-0 items-center justify-between border-b border-white/[0.06] px-4 py-2.5">
@@ -233,6 +239,7 @@ async function copyValue(value: string | undefined) {
                     {{ getInitials(tg.profile.name) }}
                   </div>
                 </div>
+                <span class="santa-hat" aria-hidden="true" />
                 <Transition name="status-dot">
                   <span
                     v-if="online"
@@ -334,17 +341,17 @@ async function copyValue(value: string | undefined) {
 
               <button
                 type="button"
-                class="flex w-full items-center gap-2.5 rounded-2xl border border-[#f7b733]/25 bg-gradient-to-r from-[#f7b733]/12 to-[#fc4a1a]/10 py-2.5 pl-3 pr-2.5 text-left transition hover:border-[#f7b733]/40 hover:from-[#f7b733]/20 hover:to-[#fc4a1a]/15 active:scale-[0.99]"
+                class="flex w-full items-center gap-2.5 rounded-2xl border border-white/[0.07] bg-white/[0.035] py-2.5 pl-3 pr-2.5 text-left transition hover:border-[#f7b733]/25 hover:bg-white/[0.06] active:scale-[0.99]"
                 @click="openGiftPicker"
               >
                 <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#f7b733] to-[#fc4a1a] text-[15px] shadow-[0_4px_12px_rgba(252,74,26,0.3)]">
                   🎁
                 </span>
                 <span class="min-w-0 flex-1">
-                  <span class="block text-[12.5px] font-semibold text-[#ffd479]">Подарить подарок</span>
+                  <span class="block text-[12.5px] font-semibold text-white/90">Подарить подарок</span>
                   <span class="block text-[10px] text-white/40">Telegram Stars</span>
                 </span>
-                <span class="shrink-0 rounded-full bg-black/25 px-2 py-0.5 text-[10px] text-[#ffd479]">
+                <span class="shrink-0 rounded-full bg-white/[0.07] px-2 py-0.5 text-[10px] font-medium text-[#ffd479]">
                   ⭐ {{ tg.starBalance }}
                 </span>
               </button>
@@ -359,7 +366,7 @@ async function copyValue(value: string | undefined) {
             <!-- Contact info -->
             <div
               v-if="tg.profile.phone || tg.profile.birthdate"
-              class="mt-4 overflow-hidden rounded-2xl border border-white/[0.08] bg-white/[0.035]"
+              class="mt-4 overflow-hidden rounded-2xl border border-white/[0.07] bg-white/[0.035]"
             >
               <button
                 v-if="tg.profile.phone"
@@ -427,7 +434,7 @@ async function copyValue(value: string | undefined) {
             <!-- Gifts: count, history and details in a single card -->
             <div
               v-if="showGifts"
-              class="mt-4 overflow-hidden rounded-2xl border border-[#f7b733]/15 bg-gradient-to-b from-[#f7b733]/[0.08] to-white/[0.02]"
+              class="mt-4 overflow-hidden rounded-2xl border border-white/[0.07] bg-gradient-to-b from-[#f7b733]/[0.07] to-white/[0.02]"
             >
               <div class="flex items-center justify-between gap-2 px-3.5 pb-2.5 pt-3">
                 <div class="flex min-w-0 items-center gap-2.5">
@@ -439,14 +446,6 @@ async function copyValue(value: string | undefined) {
                     <div class="truncate text-[10.5px] text-[#ffd479]/80">{{ giftCountLabel }}</div>
                   </div>
                 </div>
-                <button
-                  v-if="!isMe"
-                  type="button"
-                  class="shrink-0 rounded-full border border-[#f7b733]/30 bg-[#f7b733]/10 px-2.5 py-1 text-[10.5px] font-semibold text-[#ffd479] transition hover:border-[#f7b733]/50 hover:bg-[#f7b733]/15"
-                  @click="openGiftPicker"
-                >
-                  Подарить
-                </button>
               </div>
 
               <div class="px-3.5 pb-3.5">
@@ -489,7 +488,7 @@ async function copyValue(value: string | undefined) {
             </div>
 
             <!-- Bio -->
-            <div class="mt-4 rounded-2xl border border-white/[0.08] bg-white/[0.035] px-3.5 py-3">
+            <div class="mt-4 rounded-2xl border border-white/[0.07] bg-white/[0.035] px-3.5 py-3">
               <div class="flex items-center gap-1.5 text-[11px] uppercase tracking-wide text-white/40">
                 <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                   <path d="M7 7h4v4H7zM13 7h4v4h-4zM7 13c0 2 1.5 4 4 4M13 13c0 2 1.5 4 4 4" stroke-linecap="round" stroke-linejoin="round" />
@@ -534,7 +533,7 @@ async function copyValue(value: string | undefined) {
         class="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 p-6 backdrop-blur-sm"
         @click.self="viewingGift = null"
       >
-        <div class="w-full max-w-[320px] rounded-3xl border border-white/12 bg-[#1a1a20] p-5 text-center shadow-2xl">
+        <div class="w-full max-w-[320px] rounded-3xl border border-white/10 bg-[#17171c] p-5 text-center shadow-2xl">
           <div
             class="mx-auto flex h-28 w-28 items-center justify-center rounded-full border border-white/10 shadow-inner"
             :style="giftStyle(viewingGift)"
@@ -562,7 +561,16 @@ async function copyValue(value: string | undefined) {
                 title="Открыть профиль отправителя"
                 @click="openGiftSender(viewingGift)"
               >
-                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#64d2ff]/30 to-[#0a84ff]/25 text-[11px] font-semibold text-[#bfe8ff]">
+                <img
+                  v-if="giftSenderAvatar(viewingGift)"
+                  :src="giftSenderAvatar(viewingGift)"
+                  :alt="giftSenderName(viewingGift)"
+                  class="h-9 w-9 shrink-0 rounded-full object-cover"
+                />
+                <span
+                  v-else
+                  class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#64d2ff]/30 to-[#0a84ff]/25 text-[11px] font-semibold text-[#bfe8ff]"
+                >
                   {{ giftSenderInitials(viewingGift) }}
                 </span>
                 <span class="min-w-0 flex-1">
@@ -574,7 +582,15 @@ async function copyValue(value: string | undefined) {
                 </svg>
               </button>
               <div v-else class="mt-2 flex items-center gap-2.5">
-                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/[0.06] text-[11px] font-semibold text-white/50">?</span>
+                <img
+                  v-if="giftSenderAvatar(viewingGift)"
+                  :src="giftSenderAvatar(viewingGift)"
+                  :alt="giftSenderName(viewingGift)"
+                  class="h-9 w-9 shrink-0 rounded-full object-cover"
+                />
+                <span v-else class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/[0.06] text-[11px] font-semibold text-white/50">
+                  {{ giftSenderInitials(viewingGift) }}
+                </span>
                 <span class="min-w-0 flex-1">
                   <span class="block truncate text-[13px] font-medium text-white/85">{{ giftSenderName(viewingGift) }}</span>
                   <span class="block text-[10px] text-white/35">
@@ -618,7 +634,7 @@ async function copyValue(value: string | undefined) {
         class="fixed inset-0 z-[60] flex items-end justify-center bg-black/65 p-4 sm:items-center"
         @click.self="showGiftPicker = false"
       >
-        <div class="flex max-h-[82vh] w-full max-w-[380px] flex-col overflow-hidden rounded-3xl border border-white/12 bg-[#1a1a20] shadow-2xl">
+        <div class="flex max-h-[82vh] w-full max-w-[380px] flex-col overflow-hidden rounded-3xl border border-white/10 bg-[#17171c] shadow-2xl">
           <div class="flex items-center justify-between border-b border-white/8 px-4 py-3">
             <div>
               <div class="text-[15px] font-semibold text-white">Подарить подарок</div>

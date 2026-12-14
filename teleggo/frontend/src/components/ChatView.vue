@@ -21,6 +21,7 @@ interface PendingAttachment {
 
 const messageInput = ref('')
 const previewImageUrl = ref<string | null>(null)
+const previewMsg = ref<MessageItem | null>(null)
 const messagesRef = ref<HTMLElement | null>(null)
 const fileInputRef = ref<HTMLInputElement | null>(null)
 const messageInputRef = ref<HTMLInputElement | null>(null)
@@ -50,7 +51,7 @@ const onMessagesScroll = () => {
   const distFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight
   showScrollDown.value = distFromBottom > 180
   stickToBottom.value = distFromBottom < 80
-  if (el.scrollTop < 40 && tg.activeChatId) {
+  if (el.scrollTop < 200 && tg.activeChatId) {
     tg.loadMoreHistory(tg.activeChatId)
   }
 }
@@ -68,9 +69,25 @@ const fillViewport = () => {
   })
 }
 
-const onPreview = (url: string) => {
-  previewImageUrl.value = url
+function onPreview(url: string, msg: MessageItem) {
+  previewMsg.value = msg
+  previewImageUrl.value = msg.photoFullUrl || url
+  tg.openPhotoPreview(msg)
 }
+
+function closePreview() {
+  previewImageUrl.value = null
+  previewMsg.value = null
+}
+
+// Preview opens with the thumbnail already in memory; swap in the original
+// silently when TDLib finishes downloading it.
+watch(
+  () => previewMsg.value?.photoFullUrl,
+  (fullUrl) => {
+    if (fullUrl) previewImageUrl.value = fullUrl
+  },
+)
 
 const jumpToPinned = () => {
   const chatId = tg.activeChatId
@@ -281,7 +298,7 @@ const handlePaste = async (e: ClipboardEvent) => {
 
 const handleKeydown = (e: KeyboardEvent) => {
   if (e.key === 'Escape') {
-    if (previewImageUrl.value) previewImageUrl.value = null
+    if (previewImageUrl.value) closePreview()
     else if (tg.profileUserId) tg.closeUserProfile()
     else if (forwardingMessage.value) forwardingMessage.value = null
     else if (editingMessage.value) cancelEdit()
@@ -415,6 +432,7 @@ const activeStatusText = computed(() => {
             <div v-else class="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 text-xs font-semibold">
               {{ getInitials(tg.activeChat?.title || '') }}
             </div>
+            <span class="santa-hat" aria-hidden="true" />
             <Transition name="status-dot">
               <span
                 v-if="activeOnline"
@@ -482,6 +500,18 @@ const activeStatusText = computed(() => {
         :class="tg.activeChatId && tg.pinnedMessages[tg.activeChatId] ? 'pt-32' : 'pt-20'"
       >
         <div class="mt-auto" />
+        <div
+          v-if="tg.activeHistoryLoading"
+          class="my-2 self-center rounded-full bg-white/[0.05] px-3 py-1 text-[11px] text-white/50"
+        >
+          {{ tg.activeMessages.length ? 'Загружаем предыдущие сообщения…' : 'Загружаем сообщения…' }}
+        </div>
+        <div
+          v-else-if="tg.activeMessages.length === 0"
+          class="my-2 self-center rounded-full bg-white/[0.05] px-3 py-1 text-[11px] text-white/45"
+        >
+          Сообщений пока нет
+        </div>
         <template v-for="(msg, idx) in tg.activeMessages" :key="msg.id">
           <div v-if="shouldShowDate(idx)" class="my-2 self-center rounded-full bg-white/[0.06] px-3 py-1 text-[11px] text-white/60">
             {{ formatDateLabel(msg.date) }}
@@ -490,7 +520,10 @@ const activeStatusText = computed(() => {
             v-if="tg.activeChat?.isChannel"
             :msg="msg"
             :data-message-id="msg.id"
-            :class="pinnedFlash && tg.pinnedMessages[tg.activeChatId || 0]?.id === msg.id ? 'ring-2 ring-[#0a84ff]/60 rounded-2xl' : ''"
+            :class="[
+              'message-row',
+              pinnedFlash && tg.pinnedMessages[tg.activeChatId || 0]?.id === msg.id ? 'ring-2 ring-[#0a84ff]/60 rounded-2xl' : '',
+            ]"
             :is-read="tg.isMessageRead(msg.id)"
             @preview="onPreview"
             @reply="onReply(msg.chatId, msg.id)"
@@ -505,7 +538,10 @@ const activeStatusText = computed(() => {
             v-else
             :msg="msg"
             :data-message-id="msg.id"
-            :class="pinnedFlash && tg.pinnedMessages[tg.activeChatId || 0]?.id === msg.id ? 'ring-2 ring-[#0a84ff]/60 rounded-2xl' : ''"
+            :class="[
+              'message-row',
+              pinnedFlash && tg.pinnedMessages[tg.activeChatId || 0]?.id === msg.id ? 'ring-2 ring-[#0a84ff]/60 rounded-2xl' : '',
+            ]"
             :show-sender="!msg.isOutgoing && !tg.activeChat?.isPrivate"
             :is-read="tg.isMessageRead(msg.id)"
             @preview="onPreview"
@@ -678,7 +714,11 @@ const activeStatusText = computed(() => {
       Отпусти файлы — добавлю в черновик
     </div>
 
-    <ImagePreview :url="previewImageUrl" @close="previewImageUrl = null" />
+    <ImagePreview
+      :url="previewImageUrl"
+      :loading="!!previewMsg?.photoFullFile && !previewMsg.photoFullUrl"
+      @close="closePreview"
+    />
     <UserProfile />
   </section>
 </template>

@@ -1,18 +1,95 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useTelegramStore } from '../stores/telegram'
 import { getInitials } from '../utils/format'
 import ChatListItem from './ChatListItem.vue'
+import AppearancePanel from './AppearancePanel.vue'
 
 const tg = useTelegramStore()
 const showSettings = ref(false)
+const showAppearance = ref(false)
 const archiveExpanded = ref(false)
+
+const listEmpty = computed(
+  () => tg.sortedChats.length === 0 && !(tg.activeTab === 'all' && tg.archivedChats.length > 0 && !tg.searchQuery)
+)
+
+const myAvatar = computed(() => (tg.me ? tg.userAvatars[tg.me.id] || tg.profiles[tg.me.id]?.avatarUrl : undefined))
+
+// Render the chat list in chunks: the first screen appears immediately and
+// the remaining rows mount during idle time instead of blocking the first
+// paint with a hundred components at once.
+const CHAT_CHUNK = 30
+const renderLimit = ref(CHAT_CHUNK)
+const visibleChats = computed(() => tg.sortedChats.slice(0, renderLimit.value))
+const hasMoreChats = computed(() => renderLimit.value < tg.sortedChats.length)
+let idleHandle: number | undefined
+let moreTimer: ReturnType<typeof setTimeout> | undefined
+
+function cancelScheduledMore() {
+  if (idleHandle !== undefined && typeof cancelIdleCallback === 'function') {
+    cancelIdleCallback(idleHandle)
+  }
+  idleHandle = undefined
+  if (moreTimer !== undefined) {
+    clearTimeout(moreTimer)
+    moreTimer = undefined
+  }
+}
+
+function scheduleMore() {
+  if (!hasMoreChats.value) return
+  if (typeof requestIdleCallback === 'function') {
+    idleHandle = requestIdleCallback(
+      () => {
+        idleHandle = undefined
+        renderLimit.value += CHAT_CHUNK
+        scheduleMore()
+      },
+      { timeout: 120 }
+    )
+  } else {
+    moreTimer = setTimeout(() => {
+      moreTimer = undefined
+      renderLimit.value += CHAT_CHUNK
+      scheduleMore()
+    }, 16)
+  }
+}
+
+function onListScroll(e: Event) {
+  if (!hasMoreChats.value) return
+  const el = e.currentTarget as HTMLElement
+  if (el.scrollHeight - el.scrollTop - el.clientHeight < 240) {
+    cancelScheduledMore()
+    renderLimit.value += CHAT_CHUNK
+    scheduleMore()
+  }
+}
+
+watch(
+  () => tg.sortedChats.length,
+  () => {
+    scheduleMore()
+  },
+  { flush: 'post' }
+)
+
+watch([() => tg.activeTab, () => tg.searchQuery], () => {
+  cancelScheduledMore()
+  renderLimit.value = CHAT_CHUNK
+  void nextTick(scheduleMore)
+})
+
+onMounted(scheduleMore)
+
+onBeforeUnmount(cancelScheduledMore)
 </script>
 
 <template>
-  <aside class="flex w-[340px] shrink-0 flex-col border-r border-white/6 bg-[#111114] p-3">
+  <aside class="flex w-[340px] shrink-0 flex-col border-r border-white/[0.06] bg-[#111114] p-3">
     <div class="mb-2.5 flex items-center gap-2">
-      <div class="flex flex-1 items-center gap-2 rounded-full bg-white/[0.06] px-3.5 py-2 text-xs text-white/70 focus-within:bg-white/[0.09]">
+      <div class="flex flex-1 items-center gap-2 rounded-2xl bg-white/[0.05] px-3.5 py-2 text-xs text-white/70 transition focus-within:bg-white/[0.08] focus-within:ring-1 focus-within:ring-white/10">
         <svg class="h-3.5 w-3.5 shrink-0 text-white/40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <circle cx="11" cy="11" r="8" />
           <path d="M21 21l-4.35-4.35" stroke-linecap="round" />
@@ -28,8 +105,8 @@ const archiveExpanded = ref(false)
       <button
         @click="showSettings = !showSettings"
         :class="[
-          'flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition',
-          showSettings ? 'bg-[#0a84ff] text-white' : 'bg-white/[0.06] text-white/65 hover:bg-white/12 hover:text-white',
+          'flex h-8 w-8 shrink-0 items-center justify-center rounded-xl transition',
+          showSettings ? 'bg-[#0a84ff] text-white' : 'bg-white/[0.05] text-white/60 hover:bg-white/[0.1] hover:text-white',
         ]"
         title="Настройки"
       >
@@ -40,15 +117,24 @@ const archiveExpanded = ref(false)
       </button>
     </div>
 
-    <div v-if="showSettings" class="ios-glass mb-2.5 space-y-2.5 rounded-2xl border border-white/10 p-3 shadow-xl">
+    <div v-if="showSettings" class="mb-2.5 space-y-2.5 rounded-2xl border border-white/10 bg-[#17171c] p-3 shadow-xl">
       <button
         v-if="tg.me"
         type="button"
-        class="flex w-full items-center gap-2.5 border-b border-white/8 pb-2.5 text-left transition hover:opacity-80"
+        class="flex w-full items-center gap-2.5 border-b border-white/[0.07] pb-2.5 text-left transition hover:opacity-80"
         title="Открыть мой профиль"
         @click="showSettings = false; tg.openUserProfile(tg.me.id)"
       >
-        <div class="flex h-9 w-9 items-center justify-center rounded-full bg-[#0a84ff]/20 text-xs font-semibold text-[#0a84ff]">
+        <img
+          v-if="myAvatar"
+          :src="myAvatar"
+          :alt="tg.me.name"
+          class="h-9 w-9 shrink-0 rounded-full object-cover"
+        />
+        <div
+          v-else
+          class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#0a84ff]/20 text-xs font-semibold text-[#64d2ff]"
+        >
           {{ getInitials(tg.me.name) }}
         </div>
         <div class="min-w-0 flex-1">
@@ -59,31 +145,44 @@ const archiveExpanded = ref(false)
         </div>
       </button>
       <button
+        type="button"
+        @click="showSettings = false; showAppearance = true"
+        class="flex w-full items-center justify-center gap-2 rounded-xl border border-[#0a84ff]/35 bg-[#0a84ff]/10 py-2 text-xs font-medium text-[#64d2ff] transition hover:bg-[#0a84ff]/20"
+      >
+        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <path d="M12 3l2.2 4.6 5 .7-3.6 3.5.9 5-4.5-2.4-4.5 2.4.9-5L4.8 8.3l5-.7L12 3z" stroke-linejoin="round" />
+        </svg>
+        Оформление и эффекты
+      </button>
+      <button
         @click="showSettings = false; tg.logout()"
-        class="w-full rounded-xl bg-[#ff453a]/15 py-2 text-xs font-medium text-[#ff453a] transition hover:bg-[#ff453a]/25"
+        class="w-full rounded-xl bg-[#ff453a]/12 py-2 text-xs font-medium text-[#ff5b52] transition hover:bg-[#ff453a]/20"
       >
         Выйти из аккаунта
       </button>
     </div>
 
-    <div class="mb-2.5 grid grid-cols-2 gap-1 rounded-full bg-white/[0.05] p-1 text-xs font-medium">
+    <div class="mb-2.5 grid grid-cols-2 gap-1 rounded-2xl bg-white/[0.04] p-1 text-xs font-medium">
       <button
         @click="tg.activeTab = 'all'"
         :class="[
-          'flex items-center justify-center gap-1.5 rounded-full py-1.5 transition',
-          tg.activeTab === 'all' ? 'bg-white/12 text-white' : 'text-white/55 hover:text-white/85',
+          'flex items-center justify-center gap-1.5 rounded-xl py-1.5 transition',
+          tg.activeTab === 'all' ? 'bg-white/[0.1] text-white shadow-sm' : 'text-white/50 hover:text-white/80',
         ]"
       >
         <span>Все чаты</span>
-        <span v-if="tg.totalUnread > 0" class="rounded-full bg-white/15 px-1.5 py-0.2 text-[10px] font-semibold">
+        <span
+          v-if="tg.totalUnread > 0"
+          class="rounded-full bg-white/[0.12] px-1.5 py-0.5 text-[10px] font-semibold leading-none text-white/75"
+        >
           {{ tg.totalUnread }}
         </span>
       </button>
       <button
         @click="tg.activeTab = 'private'"
         :class="[
-          'rounded-full py-1.5 transition',
-          tg.activeTab === 'private' ? 'bg-white/12 text-white' : 'text-white/55 hover:text-white/85',
+          'rounded-xl py-1.5 transition',
+          tg.activeTab === 'private' ? 'bg-white/[0.1] text-white shadow-sm' : 'text-white/50 hover:text-white/80',
         ]"
       >
         Личные
@@ -94,7 +193,7 @@ const archiveExpanded = ref(false)
       <div class="mb-2.5 flex items-center gap-2.5 px-1">
         <button
           @click="tg.activeForumChatId = null"
-          class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/[0.07] text-white/80 transition hover:bg-white/12"
+          class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/[0.06] text-white/75 transition hover:bg-white/[0.1]"
         >
           ‹
         </button>
@@ -106,14 +205,14 @@ const archiveExpanded = ref(false)
         </div>
       </div>
 
-      <div class="flex-1 space-y-1 overflow-y-auto pr-1">
+      <div class="flex-1 space-y-0.5 overflow-y-auto pr-1">
         <button
           v-for="topic in tg.topics[tg.activeForumChatId] || []"
           :key="topic.id"
           @click="tg.selectTopic(tg.activeForumChatId!, topic.id)"
           :class="[
-            'flex w-full items-center gap-3 rounded-2xl px-2.5 py-2 text-left transition',
-            tg.activeTopicId === topic.id ? 'bg-[#0a84ff]/20 text-white' : 'hover:bg-white/[0.05] text-white/85',
+            'flex w-full items-center gap-3 rounded-2xl px-2.5 py-2 text-left transition-colors',
+            tg.activeTopicId === topic.id ? 'bg-[#0a84ff]/15 text-white' : 'text-white/85 hover:bg-white/[0.045]',
           ]"
         >
           <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/[0.07] text-xs font-semibold text-white/70">
@@ -122,7 +221,7 @@ const archiveExpanded = ref(false)
           <div class="min-w-0 flex-1">
             <div class="flex items-center justify-between gap-2">
               <span class="truncate text-[13px] font-medium">{{ topic.name }}</span>
-              <span v-if="topic.unreadCount" class="shrink-0 rounded-full bg-[#0a84ff] px-2 py-0.5 text-[10px] font-semibold text-white">
+              <span v-if="topic.unreadCount" class="shrink-0 rounded-full bg-white/[0.12] px-2 py-0.5 text-[10px] font-semibold leading-none text-white/70">
                 {{ topic.unreadCount }}
               </span>
             </div>
@@ -135,38 +234,40 @@ const archiveExpanded = ref(false)
       </div>
     </template>
 
-    <div v-else class="flex-1 space-y-1 overflow-y-auto pr-1">
+    <div v-else class="flex-1 space-y-0.5 overflow-y-auto pr-1" @scroll.passive="onListScroll">
       <template v-if="tg.activeTab === 'all' && tg.archivedChats.length > 0 && !tg.searchQuery">
         <button
           type="button"
-          class="flex w-full items-center gap-3 rounded-2xl px-2.5 py-2 text-left transition hover:bg-white/[0.05]"
+          class="flex w-full items-center gap-3 rounded-2xl px-2.5 py-2 text-left transition-colors hover:bg-white/[0.045]"
           :aria-expanded="archiveExpanded"
           :title="archiveExpanded ? 'Свернуть архив' : 'Открыть архив'"
           @click="archiveExpanded = !archiveExpanded"
         >
-          <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#0a84ff] text-white">
-            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor">
-              <path d="M12 17.5L6.5 12H10v-2h4v2h3.5L12 17.5zM5.12 5l.81-1h12l.94 1H5.12zM20.54 5.23l-.81-.97A2 2 0 0018.47 4H5.53a2 2 0 00-1.26.26l-.81.97A2 2 0 003 6.5V19a2 2 0 002 2h14a2 2 0 002-2V6.5a2 2 0 00-.46-1.27z"/>
+          <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/[0.07] text-white/70">
+            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 8h16v11a2 2 0 01-2 2H6a2 2 0 01-2-2V8z" />
+              <path d="M3 4h18v4H3z" />
+              <path d="M10 12h4" />
             </svg>
           </div>
           <div class="min-w-0 flex-1">
             <div class="flex items-center justify-between gap-2">
               <span class="flex items-center gap-1.5 text-[14px] font-medium text-white">
                 Архив
-                <span class="rounded-full bg-white/[0.08] px-1.5 py-0.5 text-[10px] font-semibold text-white/55">
+                <span class="rounded-full bg-white/[0.08] px-1.5 py-0.5 text-[10px] font-semibold leading-none text-white/55">
                   {{ tg.archivedChats.length }}
                 </span>
               </span>
               <span class="flex shrink-0 items-center gap-1.5">
                 <span
                   v-if="tg.archivedUnread > 0"
-                  class="rounded-full bg-white/15 px-2 py-0.5 text-[11px] font-semibold text-white/80"
+                  class="min-w-[20px] rounded-full bg-white/[0.12] px-2 py-0.5 text-center text-[11px] font-semibold leading-[15px] text-white/70"
                 >
                   {{ tg.archivedUnread }}
                 </span>
                 <svg
                   :class="[
-                    'h-3.5 w-3.5 text-white/40 transition-transform duration-200',
+                    'h-3.5 w-3.5 text-white/35 transition-transform duration-200',
                     archiveExpanded ? 'rotate-180' : '',
                   ]"
                   viewBox="0 0 24 24"
@@ -187,7 +288,7 @@ const archiveExpanded = ref(false)
         <Transition name="status-fade">
           <div
             v-if="archiveExpanded"
-            class="space-y-1 rounded-2xl border border-white/[0.06] bg-white/[0.02] p-1"
+            class="mb-1 space-y-0.5 rounded-2xl border border-white/[0.06] bg-white/[0.02] p-1"
           >
             <ChatListItem v-for="chat in tg.archivedChats" :key="chat.id" :chat="chat" />
             <button
@@ -201,7 +302,21 @@ const archiveExpanded = ref(false)
         </Transition>
       </template>
 
-      <ChatListItem v-for="chat in tg.sortedChats" :key="chat.id" :chat="chat" />
+      <ChatListItem v-for="chat in visibleChats" :key="chat.id" :chat="chat" />
+
+      <div v-if="listEmpty" class="flex flex-col items-center justify-center px-6 py-14 text-center">
+        <div class="flex h-12 w-12 items-center justify-center rounded-full bg-white/[0.05] text-white/30">
+          <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12a8 8 0 01-8 8H7l-4 3V12a8 8 0 018-8h2a8 8 0 018 8z" />
+          </svg>
+        </div>
+        <p class="mt-3 text-[13px] text-white/55">
+          {{ tg.searchQuery ? 'Ничего не найдено' : 'Чатов пока нет' }}
+        </p>
+        <p v-if="tg.searchQuery" class="mt-1 text-[11px] text-white/30">Попробуй изменить запрос</p>
+      </div>
     </div>
+
+    <AppearancePanel :open="showAppearance" @close="showAppearance = false" />
   </aside>
 </template>
