@@ -685,9 +685,12 @@ export const useTelegramStore = defineStore('telegram', () => {
       }
 
       case 'availableGifts': {
-        const list = Array.isArray(u.gifts) ? u.gifts : []
+        // Collectible / auction gifts are NFT-like. They are hidden for now
+        // until the unique-gift UI is implemented properly.
+        const list = (Array.isArray(u.gifts) ? u.gifts : []).filter(
+          (a: any) => !a?.gift?.auction_info?.id
+        )
         availableGifts.value = list
-          .filter((a: any) => !a?.gift?.auction_info?.id)
           .map(mapCatalogGift)
           .filter((g: CatalogGift) => g.id > 0)
         availableGiftsLoading.value = false
@@ -700,12 +703,15 @@ export const useTelegramStore = defineStore('telegram', () => {
 
       case 'receivedGifts': {
         if (pendingGiftOwner === null) break
-        const list = Array.isArray(u.gifts) ? u.gifts : []
+        // Only regular gifts are shown for now. Upgraded (unique / NFT)
+        // gifts need their own viewer and are intentionally skipped.
+        const list = (Array.isArray(u.gifts) ? u.gifts : []).filter(
+          (g: any) => g?.gift?.['@type'] === 'sentGiftRegular'
+        )
         profileGifts.value = list.map(mapProfileGift).filter((g: ProfileGift) => !!g.id)
         profileGiftsLoading.value = false
         for (const gift of list) {
-          const sent = gift?.gift || {}
-          const regular = sent['@type'] === 'sentGiftRegular' ? sent.gift : undefined
+          const regular = gift.gift.gift
           const file = giftThumb(regular)
           if (file) ensureGiftImage(file)
         }
@@ -876,16 +882,19 @@ export const useTelegramStore = defineStore('telegram', () => {
         photoUrl = minithumbnailUrl(note)
       }
     } else if (m.content?.['@type'] === 'messageGift') {
-      const gift = m.content.gift || {}
-      const sticker = gift.sticker
-      const file = sticker?.thumbnail?.file
-      if (file) ensureGiftImage(file)
+      const sent = m.content.gift || {}
+      const gift = sent['@type'] === 'sentGiftRegular' ? sent.gift : undefined
       text = m.content.text?.text || ''
       html = formatTextHtml(text, m.content.text?.entities)
-      giftInfo = {
-        emoji: sticker?.emoji || '🎁',
-        thumbFileId: file?.id,
-        background: giftBackground(gift),
+      if (gift) {
+        const sticker = gift.sticker
+        const file = sticker?.thumbnail?.file
+        if (file) ensureGiftImage(file)
+        giftInfo = {
+          emoji: sticker?.emoji || '🎁',
+          thumbFileId: file?.id,
+          background: giftBackground(gift),
+        }
       }
     } else if (m.content?.['@type'] === 'messageText') {
       text = m.content.text?.text || ''
@@ -1211,9 +1220,9 @@ export const useTelegramStore = defineStore('telegram', () => {
       exclude_unlimited: false,
       exclude_upgradable: false,
       exclude_non_upgradable: false,
-      exclude_upgraded: false,
+      exclude_upgraded: true,
       exclude_without_colors: false,
-      exclude_hosted: false,
+      exclude_hosted: true,
       sort_by_price: false,
       offset: '',
       limit: 12,

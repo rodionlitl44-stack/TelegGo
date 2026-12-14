@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import {
   documentMessageContent,
   extractText,
+  formatChatAction,
   formatUserStatus,
   historyKey,
   lastMessageInfo,
@@ -116,4 +117,19 @@ test('formatUserStatus maps common statuses', () => {
 test('historyKey separates chats and topics', () => {
   expect(historyKey(42, null)).toBe('42')
   expect(historyKey(42, 7)).toBe('42:7')
+})
+
+describe('formatChatAction', () => {
+  test('formats typing and recording actions', () => {
+    expect(formatChatAction({ '@type': 'chatActionTyping' })).toBe('печатает…')
+    expect(formatChatAction({ '@type': 'chatActionRecordingVoiceNote' })).toBe('записывает голосовое…')
+    expect(formatChatAction({ '@type': 'chatActionRecordingVideoNote' })).toBe(
+      'записывает видеосообщение…'
+    )
+  })
+
+  test('returns an empty string for unknown or missing actions', () => {
+    expect(formatChatAction(undefined)).toBe('')
+    expect(formatChatAction({ '@type': 'chatActionCancel' })).toBe('')
+  })
 })

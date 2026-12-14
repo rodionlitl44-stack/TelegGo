@@ -35,7 +35,7 @@ function toggleNoteVideo() {
 </script>
 
 <template>
-  <div class="group relative w-full max-w-[560px] self-start">
+  <div class="group relative w-full min-w-0 max-w-[560px] self-start">
     <div class="overflow-hidden rounded-2xl bg-[#1c1c1e]">
       <div v-if="props.msg.forward" class="px-3 pt-2">
         <ForwardHeader :forward="props.msg.forward" tone="feed" />
@@ -122,8 +122,8 @@ function toggleNoteVideo() {
         </template>
       </div>
 
-      <div v-if="props.msg.text" class="px-3 pt-2">
-        <span class="rich-text whitespace-pre-wrap break-words text-[14px] leading-snug text-white/95" v-html="bodyHtml" />
+      <div v-if="props.msg.text" class="min-w-0 px-3 pt-2">
+        <span class="rich-text block min-w-0 whitespace-pre-wrap break-words text-[14px] leading-snug text-white/95" v-html="bodyHtml" />
       </div>
 
       <div class="flex items-center gap-3 px-3 py-1.5 text-[11px] text-white/40">

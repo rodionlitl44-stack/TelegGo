@@ -7,6 +7,7 @@ import MessageBubble from './MessageBubble.vue'
 import ChannelPost from './ChannelPost.vue'
 import ImagePreview from './ImagePreview.vue'
 import UserProfile from './UserProfile.vue'
+import ChatActionLabel from './ChatActionLabel.vue'
 
 const tg = useTelegramStore()
 
@@ -352,6 +353,10 @@ const activeOnline = computed(() => {
   return !!id && tg.userStatuses[id] === 'в сети'
 })
 
+const activeTypingText = computed(
+  () => (tg.activeChatId ? tg.typingChats[tg.activeChatId] : '') || ''
+)
+
 const activeStatusText = computed(() => {
   const chat = tg.activeChat
   if (!chat) return ''
@@ -422,15 +427,14 @@ const activeStatusText = computed(() => {
             <div class="text-[14px] font-semibold tracking-tight text-white">{{ tg.activeChat?.title }}</div>
             <Transition name="status-fade" mode="out-in">
               <div
-                :key="activeStatusText"
+                :key="activeTypingText || activeStatusText"
                 :class="[
-                  'min-h-[14px] text-[11px] transition-colors duration-500',
-                  activeOnline || (tg.activeChatId && tg.typingChats[tg.activeChatId])
-                    ? 'text-[#0a84ff]'
-                    : 'text-white/50',
+                  'flex min-h-[14px] items-center justify-center text-[11px] transition-colors duration-500',
+                  activeOnline || activeTypingText ? 'text-[#0a84ff]' : 'text-white/50',
                 ]"
               >
-                {{ activeStatusText }}
+                <ChatActionLabel v-if="activeTypingText" :text="activeTypingText" />
+                <template v-else>{{ activeStatusText }}</template>
               </div>
             </Transition>
           </div>

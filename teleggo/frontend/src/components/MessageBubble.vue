@@ -105,8 +105,8 @@ onBeforeUnmount(() => {
   <div
     :class="[
       props.feed
-        ? 'group relative w-full border-b border-white/[0.06] pb-3 text-[14px] leading-snug'
-        : 'group relative w-fit max-w-[68%] rounded-2xl text-[14px] leading-snug',
+        ? 'group relative w-full min-w-0 border-b border-white/[0.06] pb-3 text-[14px] leading-snug'
+        : 'group relative w-fit min-w-0 max-w-[68%] rounded-2xl text-[14px] leading-snug',
       props.feed
         ? 'bg-transparent p-0'
         : props.msg.photoUrl || props.msg.isVideoNote
@@ -165,7 +165,7 @@ onBeforeUnmount(() => {
       </span>
     </div>
 
-    <div v-if="props.msg.photoUrl || props.msg.isVideoNote" class="relative">
+    <div v-if="props.msg.photoUrl || props.msg.isVideoNote" class="relative min-w-0 max-w-full">
       <div v-if="props.msg.isVideoNote" class="flex flex-col items-center">
         <div
           class="relative h-44 w-44 rounded-full bg-gradient-to-br from-[#64d2ff]/50 via-[#0a84ff]/35 to-[#bf5af2]/50 p-[2px] shadow-[0_10px_32px_rgba(0,0,0,0.45)] transition hover:from-[#64d2ff]/70 hover:to-[#bf5af2]/70"
@@ -305,12 +305,12 @@ onBeforeUnmount(() => {
     <div
       v-if="props.msg.text"
       :class="[
-        'flex items-end gap-2',
+        'flex min-w-0 max-w-full items-end gap-2',
         props.msg.photoUrl ? 'px-1 pb-0.5 pt-1.5 text-white' : '',
         props.feed ? 'text-white/95' : '',
       ]"
     >
-      <span class="rich-text whitespace-pre-wrap break-words" v-html="bodyHtml" />
+      <span class="rich-text min-w-0 whitespace-pre-wrap break-words" v-html="bodyHtml" />
       <span
         v-if="!props.feed"
         :class="[

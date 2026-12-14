@@ -2,6 +2,7 @@
 import { ref } from 'vue'
 import { useTelegramStore } from '../stores/telegram'
 import { getInitials } from '../utils/format'
+import ChatActionLabel from './ChatActionLabel.vue'
 
 const tg = useTelegramStore()
 const showSettings = ref(false)
@@ -227,11 +228,18 @@ const isChatOnline = (chat: { privateUserId?: number }) =>
               alt=""
               class="h-4 w-4 shrink-0 rounded object-cover"
             />
-            <span
-              :class="['truncate transition-colors duration-300', tg.typingChats[chat.id] ? 'text-[#0a84ff]' : '']"
-            >
-              {{ tg.typingChats[chat.id] || chat.lastMessage || (chat.lastMessagePhotoUrl ? '' : 'Нет сообщений') }}
-            </span>
+            <Transition name="status-fade" mode="out-in">
+              <span
+                v-if="tg.typingChats[chat.id]"
+                :key="`typing-${chat.id}`"
+                class="flex min-w-0 items-center text-[#0a84ff]"
+              >
+                <ChatActionLabel :text="tg.typingChats[chat.id] || ''" />
+              </span>
+              <span v-else key="preview" class="truncate">
+                {{ chat.lastMessage || (chat.lastMessagePhotoUrl ? '' : 'Нет сообщений') }}
+              </span>
+            </Transition>
           </span>
         </button>
       </div>

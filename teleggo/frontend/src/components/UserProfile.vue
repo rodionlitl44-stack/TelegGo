@@ -110,297 +110,373 @@ async function copyValue(value: string | undefined) {
         :animate="{ opacity: 1 }"
         :exit="{ opacity: 0 }"
         :transition="{ duration: 0.18 }"
-        class="fixed inset-x-0 bottom-0 top-11 z-40 bg-black/45"
+        class="fixed inset-x-0 bottom-0 top-11 z-40 bg-black/50 backdrop-blur-[2px]"
         @click="tg.closeUserProfile()"
       />
       <Motion
         v-if="tg.profileUserId && tg.profile"
         key="profile"
-        :initial="{ x: 40, opacity: 0 }"
+        :initial="{ x: 44, opacity: 0 }"
         :animate="{ x: 0, opacity: 1 }"
-        :exit="{ x: 40, opacity: 0 }"
+        :exit="{ x: 44, opacity: 0 }"
         :transition="{ type: 'spring', stiffness: 340, damping: 32 }"
-        class="fixed bottom-0 right-0 top-11 z-[45] flex w-[286px] max-w-full flex-col overflow-hidden rounded-l-2xl border-l border-t border-white/10 bg-[#141419] shadow-[-24px_0_60px_rgba(0,0,0,0.5)]"
+        class="fixed bottom-0 right-0 top-11 z-[45] flex w-[320px] max-w-full flex-col overflow-hidden rounded-l-[22px] border-l border-t border-white/10 bg-[#101014] shadow-[-30px_0_80px_rgba(0,0,0,0.6)]"
       >
-      <div class="flex items-center justify-between px-4 pb-2 pt-3">
-        <div class="flex items-center gap-2 text-[12px] font-medium uppercase tracking-[0.14em] text-white/40">
-          <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <circle cx="12" cy="8" r="4" />
-            <path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5" stroke-linecap="round" />
-          </svg>
-          Профиль
-        </div>
-        <div class="flex items-center gap-2">
-          <transition
-            enter-active-class="transition duration-200"
-            enter-from-class="opacity-0 translate-y-1"
-            leave-active-class="transition duration-150"
-            leave-to-class="opacity-0"
-          >
-            <span
-              v-if="copied"
-              class="rounded-full bg-[#30d158]/15 px-2 py-0.5 text-[10px] font-medium text-[#30d158]"
-            >
-              Скопировано
+        <!-- Panel header -->
+        <div class="flex shrink-0 items-center justify-between border-b border-white/[0.06] px-4 py-2.5">
+          <div class="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-white/45">
+            <span class="flex h-6 w-6 items-center justify-center rounded-full bg-white/[0.06] text-white/55">
+              <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="8" r="4" />
+                <path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5" stroke-linecap="round" />
+              </svg>
             </span>
-          </transition>
-          <button
-            type="button"
-            class="flex h-8 w-8 items-center justify-center rounded-full bg-white/[0.06] text-white/60 transition hover:bg-white/12 hover:text-white"
-            title="Закрыть профиль"
-            @click="tg.closeUserProfile()"
-          >
-            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <path d="M18 6L6 18M6 6l12 12" stroke-linecap="round" />
-            </svg>
-          </button>
-        </div>
-      </div>
-
-      <div class="flex-1 overflow-y-auto px-5 pb-6">
-        <div class="relative mx-auto mt-3 h-28 w-28">
-          <div
-            class="absolute inset-0 rounded-full bg-gradient-to-br from-[#0a84ff]/45 via-[#64d2ff]/20 to-transparent blur-2xl"
-          />
-          <img
-            v-if="tg.profile.avatarUrl"
-            :src="tg.profile.avatarUrl"
-            :alt="tg.profile.name"
-            class="relative h-28 w-28 rounded-full object-cover ring-1 ring-white/15 transition-opacity duration-300"
-          />
-          <div
-            v-else
-            class="relative flex h-28 w-28 items-center justify-center rounded-full bg-gradient-to-br from-white/18 to-white/[0.04] text-3xl font-semibold tracking-wide text-white/85 ring-1 ring-white/10"
-          >
-            {{ getInitials(tg.profile.name) }}
+            Профиль
           </div>
-          <Transition name="status-dot">
-            <span
-              v-if="online"
-              class="absolute bottom-1.5 right-1.5 h-4 w-4 rounded-full border-[3px] border-[#24242a] bg-[#30d158]"
-              title="В сети"
-            />
-          </Transition>
-        </div>
-
-        <div class="mt-4 text-center">
-          <div class="flex flex-wrap items-center justify-center gap-1.5">
-            <h2 class="max-w-full truncate text-[22px] font-semibold tracking-tight text-white">
-              {{ tg.profile.name }}
-            </h2>
-            <span
-              v-if="tg.profile.isPremium"
-              class="rounded-full bg-gradient-to-r from-[#f7b733] to-[#fc4a1a] px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-white"
-              title="Telegram Premium"
+          <div class="flex items-center gap-2">
+            <transition
+              enter-active-class="transition duration-200"
+              enter-from-class="opacity-0 translate-y-1"
+              leave-active-class="transition duration-150"
+              leave-to-class="opacity-0"
             >
-              Premium
-            </span>
-            <span
-              v-if="tg.profile.isBot"
-              class="rounded-full bg-[#0a84ff]/20 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-[#64d2ff]"
+              <span
+                v-if="copied"
+                class="rounded-full bg-[#30d158]/15 px-2 py-0.5 text-[10px] font-medium text-[#30d158]"
+              >
+                Скопировано
+              </span>
+            </transition>
+            <button
+              type="button"
+              class="flex h-8 w-8 items-center justify-center rounded-full bg-white/[0.06] text-white/60 transition hover:bg-white/12 hover:text-white"
+              title="Закрыть профиль"
+              @click="tg.closeUserProfile()"
             >
-              Bot
-            </span>
-            <span
-              v-if="tg.profile.isMutualContact"
-              class="rounded-full bg-[#30d158]/15 px-1.5 py-0.5 text-[9px] font-semibold text-[#30d158]"
-              title="Вы оба добавили друг друга в контакты"
-            >
-              Взаимный контакт
-            </span>
-            <span
-              v-else-if="tg.profile.isContact"
-              class="rounded-full bg-white/10 px-1.5 py-0.5 text-[9px] font-semibold text-white/60"
-            >
-              Контакт
-            </span>
-          </div>
-          <Transition name="status-fade" mode="out-in">
-            <div
-              :key="statusText"
-              :class="[
-                'mt-1 min-h-[16px] text-[12px] transition-colors duration-500',
-                online ? 'text-[#30d158]' : 'text-white/45',
-              ]"
-            >
-              {{ statusText }}
-            </div>
-          </Transition>
-          <button
-            v-if="tg.profile.username"
-            type="button"
-            class="mt-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[12px] text-[#64d2ff] transition hover:bg-white/[0.06]"
-            title="Скопировать имя пользователя"
-            @click="copyValue(tg.profile.username)"
-          >
-            @{{ tg.profile.username }}
-          </button>
-        </div>
-
-        <div v-if="!isMe" class="mt-5">
-          <button
-            type="button"
-            class="flex w-full items-center justify-center gap-2 rounded-2xl bg-[#0a84ff] py-2.5 text-[13px] font-semibold text-white shadow-lg shadow-[#0a84ff]/20 transition hover:bg-[#0a84ff]/90 active:scale-[0.99]"
-            @click="tg.profileUserId && tg.openProfileChat(tg.profileUserId)"
-          >
-            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <path d="M21 12a8 8 0 01-8 8H7l-4 3V12a8 8 0 018-8h2a8 8 0 018 8z" stroke-linejoin="round" />
-            </svg>
-            {{ chatButtonLabel }}
-          </button>
-          <button
-            type="button"
-            class="mt-2 flex w-full items-center justify-center gap-2 rounded-2xl border border-[#f7b733]/25 bg-gradient-to-r from-[#f7b733]/15 to-[#fc4a1a]/15 py-2.5 text-[13px] font-semibold text-[#ffd479] transition hover:from-[#f7b733]/25 hover:to-[#fc4a1a]/25 active:scale-[0.99]"
-            @click="openGiftPicker"
-          >
-            <span class="text-base leading-none">🎁</span>
-            Подарить подарок
-            <span v-if="tg.starBalance" class="rounded-full bg-white/10 px-1.5 py-0.5 text-[10px] text-white/70">
-              ⭐ {{ tg.starBalance }}
-            </span>
-          </button>
-        </div>
-        <div v-else class="mt-5 rounded-2xl border border-white/10 bg-white/[0.04] py-2 text-center text-[12px] text-white/45">
-          Это вы
-        </div>
-
-        <div v-if="tg.profile.phone || tg.profile.birthdate" class="mt-5 overflow-hidden rounded-2xl border border-white/10 bg-white/[0.04]">
-          <button
-            v-if="tg.profile.phone"
-            type="button"
-            class="flex w-full items-center gap-3 px-3.5 py-2.5 text-left transition hover:bg-white/[0.06]"
-            title="Скопировать номер"
-            @click="copyValue(tg.profile.phone)"
-          >
-            <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#30d158]/15 text-[#30d158]">
               <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M18 6L6 18M6 6l12 12" stroke-linecap="round" />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="flex-1 overflow-y-auto overflow-x-hidden">
+          <!-- Hero -->
+          <div class="relative px-5 pb-4 pt-5">
+            <div class="pointer-events-none absolute inset-x-0 top-0 h-48 bg-gradient-to-b from-[#0a84ff]/25 via-[#5e5ce6]/10 to-transparent" />
+            <img
+              v-if="tg.profile.avatarUrl"
+              :src="tg.profile.avatarUrl"
+              alt=""
+              class="pointer-events-none absolute -left-8 -top-8 h-56 w-[calc(100%+4rem)] scale-110 object-cover opacity-25 blur-2xl"
+            />
+
+            <div class="relative flex flex-col items-center">
+              <div class="relative">
+                <div class="absolute -inset-3 rounded-full bg-gradient-to-br from-[#0a84ff]/45 via-[#bf5af2]/25 to-[#64d2ff]/30 blur-2xl" />
+                <div class="relative rounded-full bg-gradient-to-br from-[#64d2ff] via-[#0a84ff] to-[#bf5af2] p-[2px] shadow-[0_14px_34px_rgba(10,132,255,0.3)]">
+                  <img
+                    v-if="tg.profile.avatarUrl"
+                    :src="tg.profile.avatarUrl"
+                    :alt="tg.profile.name"
+                    class="h-24 w-24 rounded-full object-cover ring-[3px] ring-[#101014]"
+                  />
+                  <div
+                    v-else
+                    class="flex h-24 w-24 items-center justify-center rounded-full bg-[#1b1b21] text-3xl font-semibold tracking-wide text-white/85 ring-[3px] ring-[#101014]"
+                  >
+                    {{ getInitials(tg.profile.name) }}
+                  </div>
+                </div>
+                <Transition name="status-dot">
+                  <span
+                    v-if="online"
+                    class="absolute bottom-1 right-1 h-5 w-5 rounded-full border-[3px] border-[#101014] bg-[#30d158] shadow-[0_0_12px_rgba(48,209,88,0.8)]"
+                    title="В сети"
+                  />
+                </Transition>
+              </div>
+
+              <div class="mt-4 flex max-w-full flex-wrap items-center justify-center gap-1.5">
+                <h2 class="max-w-full truncate text-[21px] font-semibold tracking-tight text-white">
+                  {{ tg.profile.name }}
+                </h2>
+                <span
+                  v-if="tg.profile.isPremium"
+                  class="rounded-full bg-gradient-to-r from-[#f7b733] to-[#fc4a1a] px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-white shadow-[0_2px_10px_rgba(252,74,26,0.35)]"
+                  title="Telegram Premium"
+                >
+                  Premium
+                </span>
+                <span
+                  v-if="tg.profile.isBot"
+                  class="rounded-full bg-[#0a84ff]/20 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-[#64d2ff]"
+                >
+                  Bot
+                </span>
+              </div>
+
+              <div class="mt-1 flex flex-wrap items-center justify-center gap-1.5">
+                <span
+                  v-if="tg.profile.isMutualContact"
+                  class="rounded-full border border-[#30d158]/20 bg-[#30d158]/10 px-2 py-0.5 text-[9px] font-semibold text-[#30d158]"
+                  title="Вы оба добавили друг друга в контакты"
+                >
+                  Взаимный контакт
+                </span>
+                <span
+                  v-else-if="tg.profile.isContact"
+                  class="rounded-full bg-white/[0.08] px-2 py-0.5 text-[9px] font-semibold text-white/60"
+                >
+                  Контакт
+                </span>
+                <span
+                  v-if="tg.profile.isSupport"
+                  class="rounded-full bg-[#64d2ff]/15 px-2 py-0.5 text-[9px] font-semibold text-[#64d2ff]"
+                >
+                  Поддержка
+                </span>
+              </div>
+
+              <Transition name="status-fade" mode="out-in">
+                <div
+                  :key="statusText"
+                  :class="[
+                    'mt-2 flex min-h-[16px] items-center justify-center gap-1.5 text-[12px] transition-colors duration-500',
+                    online ? 'text-[#30d158]' : 'text-white/45',
+                  ]"
+                >
+                  <span
+                    :class="[
+                      'h-1.5 w-1.5 rounded-full',
+                      online ? 'bg-[#30d158] shadow-[0_0_8px_rgba(48,209,88,0.8)]' : 'bg-white/30',
+                    ]"
+                  />
+                  {{ statusText }}
+                </div>
+              </Transition>
+
+              <button
+                v-if="tg.profile.username"
+                type="button"
+                class="mt-2 inline-flex max-w-full items-center gap-1.5 rounded-full border border-[#64d2ff]/20 bg-[#64d2ff]/10 px-2.5 py-1 text-[12px] text-[#64d2ff] transition hover:border-[#64d2ff]/35 hover:bg-[#64d2ff]/15"
+                title="Скопировать имя пользователя"
+                @click="copyValue(tg.profile.username)"
+              >
+                <span class="truncate">@{{ tg.profile.username }}</span>
+                <svg class="h-3 w-3 shrink-0 opacity-70" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <rect x="9" y="9" width="11" height="11" rx="2" />
+                  <path d="M5 15V5a2 2 0 012-2h10" stroke-linecap="round" />
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="px-4 pb-6">
+            <!-- Actions -->
+            <div v-if="!isMe" class="space-y-2">
+              <button
+                type="button"
+                class="group relative flex w-full items-center justify-center gap-2 overflow-hidden rounded-2xl bg-gradient-to-r from-[#0a84ff] to-[#5e5ce6] py-2.5 text-[13px] font-semibold text-white shadow-[0_10px_26px_rgba(10,132,255,0.28)] transition active:scale-[0.99]"
+                @click="tg.profileUserId && tg.openProfileChat(tg.profileUserId)"
+              >
+                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M21 12a8 8 0 01-8 8H7l-4 3V12a8 8 0 018-8h2a8 8 0 018 8z" stroke-linejoin="round" />
+                </svg>
+                {{ chatButtonLabel }}
+                <span class="absolute inset-0 bg-white/0 transition group-hover:bg-white/10" />
+              </button>
+
+              <button
+                type="button"
+                class="flex w-full items-center gap-2.5 rounded-2xl border border-[#f7b733]/25 bg-gradient-to-r from-[#f7b733]/12 to-[#fc4a1a]/10 py-2.5 pl-3 pr-2.5 text-left transition hover:border-[#f7b733]/40 hover:from-[#f7b733]/20 hover:to-[#fc4a1a]/15 active:scale-[0.99]"
+                @click="openGiftPicker"
+              >
+                <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#f7b733] to-[#fc4a1a] text-[15px] shadow-[0_4px_12px_rgba(252,74,26,0.3)]">
+                  🎁
+                </span>
+                <span class="min-w-0 flex-1">
+                  <span class="block text-[12.5px] font-semibold text-[#ffd479]">Подарить подарок</span>
+                  <span class="block text-[10px] text-white/40">Telegram Stars</span>
+                </span>
+                <span class="shrink-0 rounded-full bg-black/25 px-2 py-0.5 text-[10px] text-[#ffd479]">
+                  ⭐ {{ tg.starBalance }}
+                </span>
+              </button>
+            </div>
+            <div v-else class="flex items-center gap-2 rounded-2xl border border-[#30d158]/20 bg-[#30d158]/10 px-3 py-2.5 text-[12px] text-[#30d158]">
+              <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                <path d="M5 13l4 4L19 7" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+              Это вы
+            </div>
+
+            <!-- Contact info -->
+            <div
+              v-if="tg.profile.phone || tg.profile.birthdate"
+              class="mt-4 overflow-hidden rounded-2xl border border-white/[0.08] bg-white/[0.035]"
+            >
+              <button
+                v-if="tg.profile.phone"
+                type="button"
+                class="flex w-full items-center gap-3 px-3.5 py-2.5 text-left transition hover:bg-white/[0.05]"
+                title="Скопировать номер"
+                @click="copyValue(tg.profile.phone)"
+              >
+                <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#30d158]/15 text-[#30d158]">
+                  <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M22 16.9v3a2 2 0 01-2.2 2 19.8 19.8 0 01-8.6-3.1 19.5 19.5 0 01-6-6A19.8 19.8 0 012.1 4.2 2 2 0 014.1 2h3a2 2 0 012 1.7c.1.9.4 1.8.7 2.6a2 2 0 01-.5 2.1L8.1 9.6a16 16 0 006.3 6.3l1.2-1.2a2 2 0 012.1-.5c.8.3 1.7.6 2.6.7a2 2 0 011.7 2z" stroke-linecap="round" stroke-linejoin="round" />
+                  </svg>
+                </span>
+                <span class="min-w-0 flex-1">
+                  <span class="block text-[10px] uppercase tracking-wide text-white/40">Телефон</span>
+                  <span class="block truncate text-[13px] text-white/90">{{ tg.profile.phone }}</span>
+                </span>
+                <svg class="h-3.5 w-3.5 shrink-0 text-white/25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <rect x="9" y="9" width="11" height="11" rx="2" />
+                  <path d="M5 15V5a2 2 0 012-2h10" stroke-linecap="round" />
+                </svg>
+              </button>
+              <div
+                v-if="tg.profile.birthdate"
+                :class="['flex items-center gap-3 px-3.5 py-2.5', tg.profile.phone ? 'border-t border-white/[0.06]' : '']"
+              >
+                <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#ff375f]/15 text-[#ff375f]">
+                  <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <rect x="3" y="5" width="18" height="16" rx="3" />
+                    <path d="M8 3v4M16 3v4M3 10h18" stroke-linecap="round" />
+                  </svg>
+                </span>
+                <span class="min-w-0 flex-1">
+                  <span class="block text-[10px] uppercase tracking-wide text-white/40">Дата рождения</span>
+                  <span class="block truncate text-[13px] text-white/90">{{ tg.profile.birthdate }}</span>
+                </span>
+              </div>
+            </div>
+
+            <div
+              v-if="tg.profile.canBeCalled"
+              class="mt-2 flex items-center gap-2 rounded-xl border border-[#64d2ff]/15 bg-[#64d2ff]/[0.06] px-3 py-2 text-[11px] text-[#64d2ff]/85"
+            >
+              <svg class="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <path d="M22 16.9v3a2 2 0 01-2.2 2 19.8 19.8 0 01-8.6-3.1 19.5 19.5 0 01-6-6A19.8 19.8 0 012.1 4.2 2 2 0 014.1 2h3a2 2 0 012 1.7c.1.9.4 1.8.7 2.6a2 2 0 01-.5 2.1L8.1 9.6a16 16 0 006.3 6.3l1.2-1.2a2 2 0 012.1-.5c.8.3 1.7.6 2.6.7a2 2 0 011.7 2z" stroke-linecap="round" stroke-linejoin="round" />
               </svg>
-            </span>
-            <span class="min-w-0 flex-1">
-              <span class="block text-[11px] uppercase tracking-wide text-white/40">Телефон</span>
-              <span class="block truncate text-[13px] text-white/90">{{ tg.profile.phone }}</span>
-            </span>
-            <span class="text-[10px] uppercase tracking-wide text-white/30">Копировать</span>
-          </button>
-          <div
-            v-if="tg.profile.birthdate"
-            :class="['flex items-center gap-3 px-3.5 py-2.5', tg.profile.phone ? 'border-t border-white/[0.06]' : '']"
-          >
-            <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#ff375f]/15 text-[#ff375f]">
-              <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <rect x="3" y="5" width="18" height="16" rx="3" />
-                <path d="M8 3v4M16 3v4M3 10h18" stroke-linecap="round" />
-              </svg>
-            </span>
-            <span class="min-w-0 flex-1">
-              <span class="block text-[11px] uppercase tracking-wide text-white/40">Дата рождения</span>
-              <span class="block truncate text-[13px] text-white/90">{{ tg.profile.birthdate }}</span>
-            </span>
-          </div>
-        </div>
-
-        <div
-          v-if="tg.profile.canBeCalled"
-          class="mt-2 flex items-center gap-2.5 rounded-2xl border border-white/10 bg-white/[0.04] px-3.5 py-2.5 text-[12px] text-white/60"
-        >
-          <svg class="h-4 w-4 shrink-0 text-[#64d2ff]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M22 16.9v3a2 2 0 01-2.2 2 19.8 19.8 0 01-8.6-3.1 19.5 19.5 0 01-6-6A19.8 19.8 0 012.1 4.2 2 2 0 014.1 2h3a2 2 0 012 1.7c.1.9.4 1.8.7 2.6a2 2 0 01-.5 2.1L8.1 9.6a16 16 0 006.3 6.3l1.2-1.2a2 2 0 012.1-.5c.8.3 1.7.6 2.6.7a2 2 0 011.7 2z" stroke-linecap="round" stroke-linejoin="round" />
-          </svg>
-          Звонки доступны
-        </div>
-
-        <div v-if="commonChats || giftCount" class="mt-3 grid grid-cols-2 gap-2">
-          <div
-            v-if="commonChats"
-            class="rounded-2xl border border-white/10 bg-white/[0.04] px-3 py-2.5"
-          >
-            <div class="text-[18px] font-semibold leading-none text-white">{{ commonChats }}</div>
-            <div class="mt-1 text-[10px] uppercase tracking-wide text-white/40">общих чатов</div>
-          </div>
-          <div
-            v-if="giftCount"
-            class="rounded-2xl border border-white/10 bg-white/[0.04] px-3 py-2.5"
-          >
-            <div class="text-[18px] font-semibold leading-none text-white">{{ giftCount }}</div>
-            <div class="mt-1 text-[10px] uppercase tracking-wide text-white/40">подарков</div>
-          </div>
-        </div>
-
-        <div v-if="tg.profileGifts.length || tg.profileGiftsLoading" class="mt-4">
-          <div class="flex items-center justify-between">
-            <div class="text-[11px] uppercase tracking-wide text-white/40">
-              Подарки
-              <span v-if="tg.profileGifts.length" class="ml-1 text-white/25">{{ tg.profileGifts.length }}</span>
+              Звонки доступны
             </div>
-            <button
-              v-if="!isMe"
-              type="button"
-              class="text-[11px] font-medium text-[#ffd479] transition hover:text-[#ffe3a3]"
-              @click="openGiftPicker"
+
+            <!-- Stats -->
+            <div
+              v-if="commonChats || giftCount"
+              :class="['mt-3 grid gap-2', commonChats && giftCount ? 'grid-cols-2' : 'grid-cols-1']"
             >
-              Подарить
-            </button>
-          </div>
-          <div v-if="tg.profileGiftsLoading" class="mt-2 grid grid-cols-4 gap-2">
-            <div v-for="i in 4" :key="i" class="aspect-square animate-pulse rounded-2xl bg-white/[0.06]" />
-          </div>
-          <div v-else class="mt-2 grid grid-cols-4 gap-2">
-            <button
-              v-for="gift in tg.profileGifts"
-              :key="gift.id"
-              type="button"
-              class="relative flex aspect-square items-center justify-center overflow-hidden rounded-2xl border border-white/10 transition hover:scale-[1.04]"
-              :style="giftStyle(gift)"
-              :title="gift.isPremium ? 'Premium-подарок' : 'Подарок'"
-              @click="viewingGift = gift"
-            >
-              <img
-                v-if="giftImage(gift.thumbFileId)"
-                :src="giftImage(gift.thumbFileId)"
-                :alt="gift.emoji"
-                class="h-9 w-9 object-contain drop-shadow"
-              />
-              <span v-else class="text-2xl drop-shadow">{{ gift.emoji }}</span>
-              <span
-                v-if="gift.number"
-                class="absolute bottom-1 right-1 rounded-full bg-black/35 px-1 text-[8px] font-medium text-white/80"
+              <div
+                v-if="commonChats"
+                class="rounded-2xl border border-white/[0.08] bg-white/[0.035] px-3 py-2.5"
               >
-                #{{ gift.number }}
-              </span>
+                <div class="flex items-center gap-1.5 text-[10px] uppercase tracking-wide text-white/40">
+                  <svg class="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="9" cy="8" r="3.2" />
+                    <path d="M2.5 20c0-3.3 2.9-5.5 6.5-5.5s6.5 2.2 6.5 5.5" stroke-linecap="round" />
+                    <path d="M16 5.5a3 3 0 010 5.8M18.5 14.9c2.2.6 3.5 2.2 3.5 4.6" stroke-linecap="round" />
+                  </svg>
+                  Общие чаты
+                </div>
+                <div class="mt-1 text-[18px] font-semibold leading-none text-white">{{ commonChats }}</div>
+              </div>
+              <div
+                v-if="giftCount"
+                class="rounded-2xl border border-[#f7b733]/15 bg-[#f7b733]/[0.06] px-3 py-2.5"
+              >
+                <div class="flex items-center gap-1.5 text-[10px] uppercase tracking-wide text-[#ffd479]/70">
+                  <svg class="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <rect x="3" y="8" width="18" height="13" rx="2" />
+                    <path d="M3 12h18M12 8v13M12 8c-1.5-3-4-3.5-5-2s.5 3 5 2zM12 8c1.5-3 4-3.5 5-2s-.5 3-5 2z" stroke-linejoin="round" />
+                  </svg>
+                  Подарки
+                </div>
+                <div class="mt-1 text-[18px] font-semibold leading-none text-[#ffd479]">{{ giftCount }}</div>
+              </div>
+            </div>
+
+            <!-- Gifts -->
+            <div v-if="tg.profileGifts.length || tg.profileGiftsLoading" class="mt-4">
+              <div class="mb-2 flex items-center justify-between">
+                <div class="flex items-center gap-1.5 text-[11px] uppercase tracking-wide text-white/40">
+                  Подарки
+                  <span v-if="tg.profileGifts.length" class="rounded-full bg-white/[0.07] px-1.5 py-0.5 text-[9px] text-white/50">
+                    {{ tg.profileGifts.length }}
+                  </span>
+                </div>
+                <button
+                  v-if="!isMe"
+                  type="button"
+                  class="text-[11px] font-medium text-[#ffd479] transition hover:text-[#ffe3a3]"
+                  @click="openGiftPicker"
+                >
+                  Подарить
+                </button>
+              </div>
+              <div v-if="tg.profileGiftsLoading" class="grid grid-cols-4 gap-2">
+                <div v-for="i in 4" :key="i" class="aspect-square animate-pulse rounded-2xl bg-white/[0.06]" />
+              </div>
+              <div v-else class="grid grid-cols-4 gap-2">
+                <button
+                  v-for="gift in tg.profileGifts"
+                  :key="gift.id"
+                  type="button"
+                  class="group relative flex aspect-square items-center justify-center overflow-hidden rounded-2xl border border-white/10 ring-1 ring-inset ring-white/[0.04] transition duration-200 hover:scale-[1.05] hover:border-white/20"
+                  :style="giftStyle(gift)"
+                  title="Подарок"
+                  @click="viewingGift = gift"
+                >
+                  <span class="pointer-events-none absolute -top-6 left-1/2 h-12 w-12 -translate-x-1/2 rounded-full bg-white/25 blur-xl opacity-0 transition group-hover:opacity-100" />
+                  <img
+                    v-if="giftImage(gift.thumbFileId)"
+                    :src="giftImage(gift.thumbFileId)"
+                    :alt="gift.emoji"
+                    class="relative h-9 w-9 object-contain drop-shadow"
+                  />
+                  <span v-else class="relative text-2xl drop-shadow">{{ gift.emoji }}</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Bio -->
+            <div class="mt-4 rounded-2xl border border-white/[0.08] bg-white/[0.035] px-3.5 py-3">
+              <div class="flex items-center gap-1.5 text-[11px] uppercase tracking-wide text-white/40">
+                <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M7 7h4v4H7zM13 7h4v4h-4zM7 13c0 2 1.5 4 4 4M13 13c0 2 1.5 4 4 4" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+                О себе
+              </div>
+              <p
+                v-if="tg.profile.bio"
+                class="mt-1.5 whitespace-pre-wrap break-words text-[13px] leading-relaxed text-white/85"
+              >
+                {{ tg.profile.bio }}
+              </p>
+              <div v-else-if="tg.profileLoading" class="mt-2 space-y-1.5">
+                <div class="h-2.5 w-4/5 animate-pulse rounded-full bg-white/10" />
+                <div class="h-2.5 w-3/5 animate-pulse rounded-full bg-white/10" />
+              </div>
+              <p v-else class="mt-1.5 text-[13px] text-white/35">Информация скрыта</p>
+            </div>
+
+            <p v-if="tg.profile.isSupport" class="mt-4 text-center text-[11px] text-white/35">
+              Официальная поддержка Telegram
+            </p>
+
+            <button
+              type="button"
+              class="mt-4 w-full text-center text-[10px] tracking-wide text-white/25 transition hover:text-white/55"
+              title="Скопировать ID"
+              @click="copyValue(String(tg.profile.id))"
+            >
+              ID {{ tg.profile.id }} · нажми, чтобы скопировать
             </button>
           </div>
         </div>
-
-        <div class="mt-4 rounded-2xl border border-white/10 bg-white/[0.04] px-3.5 py-3">
-          <div class="text-[11px] uppercase tracking-wide text-white/40">О себе</div>
-          <p
-            v-if="tg.profile.bio"
-            class="mt-1 whitespace-pre-wrap break-words text-[13px] leading-relaxed text-white/85"
-          >
-            {{ tg.profile.bio }}
-          </p>
-          <div v-else-if="tg.profileLoading" class="mt-2 space-y-1.5">
-            <div class="h-2.5 w-4/5 animate-pulse rounded-full bg-white/10" />
-            <div class="h-2.5 w-3/5 animate-pulse rounded-full bg-white/10" />
-          </div>
-          <p v-else class="mt-1 text-[13px] text-white/35">Информация скрыта</p>
-        </div>
-
-        <p v-if="tg.profile.isSupport" class="mt-4 text-center text-[11px] text-white/35">
-          Официальная поддержка Telegram
-        </p>
-
-        <button
-          type="button"
-          class="mt-4 w-full text-center text-[10px] tracking-wide text-white/25 transition hover:text-white/55"
-          title="Скопировать ID"
-          @click="copyValue(String(tg.profile.id))"
-        >
-          ID {{ tg.profile.id }} · нажми, чтобы скопировать
-        </button>
-      </div>
-    </Motion>
+      </Motion>
     </AnimatePresence>
   </Teleport>
 
@@ -408,7 +484,7 @@ async function copyValue(value: string | undefined) {
     <Transition name="status-fade">
       <div
         v-if="viewingGift"
-        class="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 p-6"
+        class="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 p-6 backdrop-blur-sm"
         @click.self="viewingGift = null"
       >
         <div class="w-full max-w-[300px] rounded-3xl border border-white/12 bg-[#1a1a20] p-5 text-center shadow-2xl">
@@ -424,10 +500,7 @@ async function copyValue(value: string | undefined) {
             />
             <span v-else class="text-6xl drop-shadow-xl">{{ viewingGift.emoji }}</span>
           </div>
-          <div class="mt-4 text-[16px] font-semibold text-white">
-            {{ viewingGift.isPremium ? 'Premium-подарок' : 'Подарок' }}
-            <span v-if="viewingGift.number" class="text-[12px] font-normal text-white/45">#{{ viewingGift.number }}</span>
-          </div>
+          <div class="mt-4 text-[16px] font-semibold text-white">Подарок</div>
           <div v-if="viewingGift.date" class="mt-1 text-[12px] text-white/45">
             {{ formatGiftDate(viewingGift.date) }}
           </div>
