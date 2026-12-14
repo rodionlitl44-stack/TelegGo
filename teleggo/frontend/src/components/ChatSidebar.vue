@@ -2,13 +2,11 @@
 import { ref } from 'vue'
 import { useTelegramStore } from '../stores/telegram'
 import { getInitials } from '../utils/format'
-import ChatActionLabel from './ChatActionLabel.vue'
+import ChatListItem from './ChatListItem.vue'
 
 const tg = useTelegramStore()
 const showSettings = ref(false)
-
-const isChatOnline = (chat: { privateUserId?: number }) =>
-  !!chat.privateUserId && tg.userStatuses[chat.privateUserId] === 'в сети'
+const archiveExpanded = ref(false)
 </script>
 
 <template>
@@ -68,16 +66,7 @@ const isChatOnline = (chat: { privateUserId?: number }) =>
       </button>
     </div>
 
-    <div v-if="tg.activeTab === 'archive'" class="mb-2.5 flex items-center gap-2 px-1">
-      <button
-        @click="tg.activeTab = 'all'"
-        class="flex items-center gap-1.5 rounded-full bg-white/[0.07] px-3 py-1.5 text-xs font-medium text-white/85 transition hover:bg-white/12"
-      >
-        ← Все чаты
-      </button>
-      <span class="text-xs font-semibold text-white/60">Архив</span>
-    </div>
-    <div v-else class="mb-2.5 grid grid-cols-2 gap-1 rounded-full bg-white/[0.05] p-1 text-xs font-medium">
+    <div class="mb-2.5 grid grid-cols-2 gap-1 rounded-full bg-white/[0.05] p-1 text-xs font-medium">
       <button
         @click="tg.activeTab = 'all'"
         :class="[
@@ -147,102 +136,72 @@ const isChatOnline = (chat: { privateUserId?: number }) =>
     </template>
 
     <div v-else class="flex-1 space-y-1 overflow-y-auto pr-1">
-      <button
-        v-if="tg.activeTab === 'all' && tg.archivedChats.length > 0 && !tg.searchQuery"
-        @click="tg.activeTab = 'archive'"
-        class="flex w-full items-center gap-3 rounded-2xl px-2.5 py-2 text-left transition hover:bg-white/[0.05]"
-      >
-        <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#0a84ff] text-white">
-          <svg class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor">
-            <path d="M12 17.5L6.5 12H10v-2h4v2h3.5L12 17.5zM5.12 5l.81-1h12l.94 1H5.12zM20.54 5.23l-.81-.97A2 2 0 0018.47 4H5.53a2 2 0 00-1.26.26l-.81.97A2 2 0 003 6.5V19a2 2 0 002 2h14a2 2 0 002-2V6.5a2 2 0 00-.46-1.27z"/>
-          </svg>
-        </div>
-        <div class="min-w-0 flex-1">
-          <div class="flex items-center justify-between gap-2">
-            <span class="text-[14px] font-medium text-white">Архив</span>
-            <span v-if="tg.archivedUnread > 0" class="shrink-0 rounded-full bg-white/15 px-2 py-0.5 text-[11px] font-semibold text-white/80">
-              {{ tg.archivedUnread }}
-            </span>
+      <template v-if="tg.activeTab === 'all' && tg.archivedChats.length > 0 && !tg.searchQuery">
+        <button
+          type="button"
+          class="flex w-full items-center gap-3 rounded-2xl px-2.5 py-2 text-left transition hover:bg-white/[0.05]"
+          :aria-expanded="archiveExpanded"
+          :title="archiveExpanded ? 'Свернуть архив' : 'Открыть архив'"
+          @click="archiveExpanded = !archiveExpanded"
+        >
+          <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#0a84ff] text-white">
+            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M12 17.5L6.5 12H10v-2h4v2h3.5L12 17.5zM5.12 5l.81-1h12l.94 1H5.12zM20.54 5.23l-.81-.97A2 2 0 0018.47 4H5.53a2 2 0 00-1.26.26l-.81.97A2 2 0 003 6.5V19a2 2 0 002 2h14a2 2 0 002-2V6.5a2 2 0 00-.46-1.27z"/>
+            </svg>
           </div>
-          <p class="mt-0.5 truncate text-xs text-white/45">{{ tg.archivedPreview }}</p>
-        </div>
-      </button>
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center justify-between gap-2">
+              <span class="flex items-center gap-1.5 text-[14px] font-medium text-white">
+                Архив
+                <span class="rounded-full bg-white/[0.08] px-1.5 py-0.5 text-[10px] font-semibold text-white/55">
+                  {{ tg.archivedChats.length }}
+                </span>
+              </span>
+              <span class="flex shrink-0 items-center gap-1.5">
+                <span
+                  v-if="tg.archivedUnread > 0"
+                  class="rounded-full bg-white/15 px-2 py-0.5 text-[11px] font-semibold text-white/80"
+                >
+                  {{ tg.archivedUnread }}
+                </span>
+                <svg
+                  :class="[
+                    'h-3.5 w-3.5 text-white/40 transition-transform duration-200',
+                    archiveExpanded ? 'rotate-180' : '',
+                  ]"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2.2"
+                >
+                  <path d="M6 9l6 6 6-6" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </span>
+            </div>
+            <p class="mt-0.5 truncate text-xs text-white/45">
+              {{ archiveExpanded ? 'Нажми, чтобы свернуть' : tg.archivedPreview }}
+            </p>
+          </div>
+        </button>
 
-      <div
-        v-for="chat in tg.sortedChats"
-        :key="chat.id"
-        :class="[
-          'group flex w-full items-center gap-3 rounded-2xl px-2.5 py-2 transition',
-          tg.activeChatId === chat.id ? 'bg-[#0a84ff]/20 text-white' : 'hover:bg-white/[0.05] text-white/85',
-        ]"
-      >
-        <button
-          type="button"
-          :class="[
-            'relative h-11 w-11 shrink-0 rounded-full transition',
-            chat.isPrivate ? 'hover:ring-2 hover:ring-[#0a84ff]/60' : '',
-          ]"
-          :title="chat.isPrivate ? 'Открыть профиль' : chat.title"
-          @click.stop="chat.privateUserId ? tg.openUserProfile(chat.privateUserId) : tg.selectChat(chat.id)"
-        >
-          <img
-            v-if="chat.avatarUrl"
-            :src="chat.avatarUrl"
-            :alt="chat.title"
-            class="h-11 w-11 rounded-full object-cover transition-opacity duration-300"
-          />
-          <span
-            v-else
-            class="flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-br from-white/15 to-white/5 text-xs font-semibold text-white/90"
+        <Transition name="status-fade">
+          <div
+            v-if="archiveExpanded"
+            class="space-y-1 rounded-2xl border border-white/[0.06] bg-white/[0.02] p-1"
           >
-            {{ getInitials(chat.title) }}
-          </span>
-          <Transition name="status-dot">
-            <span
-              v-if="isChatOnline(chat)"
-              class="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-[#111114] bg-[#30d158]"
-              title="В сети"
-            />
-          </Transition>
-        </button>
-        <button
-          type="button"
-          class="min-w-0 flex-1 text-left"
-          @click="tg.selectChat(chat.id)"
-        >
-          <span class="flex items-center justify-between gap-2">
-            <span class="truncate text-[14px] font-medium">{{ chat.title }}</span>
-            <span class="flex shrink-0 items-center gap-1.5">
-              <svg v-if="chat.isPinned" class="h-3.5 w-3.5 text-white/35" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M16 12V4h1V2H7v2h1v8l-2 2v2h5.2v6h1.6v-6H18v-2l-2-2z" />
-              </svg>
-              <span v-if="chat.unreadCount" class="rounded-full bg-[#0a84ff] px-2 py-0.5 text-[11px] font-semibold text-white">
-                {{ chat.unreadCount }}
-              </span>
-            </span>
-          </span>
-          <span class="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-white/45">
-            <img
-              v-if="chat.lastMessagePhotoUrl && !tg.typingChats[chat.id]"
-              :src="chat.lastMessagePhotoUrl"
-              alt=""
-              class="h-4 w-4 shrink-0 rounded object-cover"
-            />
-            <Transition name="status-fade" mode="out-in">
-              <span
-                v-if="tg.typingChats[chat.id]"
-                :key="`typing-${chat.id}`"
-                class="flex min-w-0 items-center text-[#0a84ff]"
-              >
-                <ChatActionLabel :text="tg.typingChats[chat.id] || ''" />
-              </span>
-              <span v-else key="preview" class="truncate">
-                {{ chat.lastMessage || (chat.lastMessagePhotoUrl ? '' : 'Нет сообщений') }}
-              </span>
-            </Transition>
-          </span>
-        </button>
-      </div>
+            <ChatListItem v-for="chat in tg.archivedChats" :key="chat.id" :chat="chat" />
+            <button
+              type="button"
+              class="flex w-full items-center justify-center gap-1.5 rounded-xl py-1.5 text-[11px] font-medium text-white/40 transition hover:bg-white/[0.05] hover:text-white/70"
+              @click="archiveExpanded = false"
+            >
+              Свернуть архив
+            </button>
+          </div>
+        </Transition>
+      </template>
+
+      <ChatListItem v-for="chat in tg.sortedChats" :key="chat.id" :chat="chat" />
     </div>
   </aside>
 </template>

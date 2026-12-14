@@ -19,6 +19,15 @@ const online = computed(
 )
 const commonChats = computed(() => tg.profile?.commonChats || 0)
 const giftCount = computed(() => tg.profile?.giftCount || 0)
+const giftsTotal = computed(() => Math.max(giftCount.value, tg.profileGifts.length))
+const showGifts = computed(
+  () => isMe.value || giftsTotal.value > 0 || tg.profileGiftsLoading
+)
+const giftCountLabel = computed(() => {
+  if (tg.profileGiftsLoading && !giftsTotal.value) return 'Загружаем…'
+  if (!giftsTotal.value) return isMe.value ? 'Пока нет подарков' : 'Подарков нет'
+  return `${giftsTotal.value} ${pluralGift(giftsTotal.value)}`
+})
 const chatButtonLabel = computed(() =>
   tg.profileHasChat ? 'Перейти в чат' : 'Написать сообщение'
 )
@@ -64,13 +73,49 @@ function chooseGift(gift: CatalogGift) {
   selectedGiftId.value = gift.id
 }
 
+function pluralGift(n: number) {
+  const mod10 = n % 10
+  const mod100 = n % 100
+  if (mod10 === 1 && mod100 !== 11) return 'подарок'
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return 'подарка'
+  return 'подарков'
+}
+
 function formatGiftDate(value?: number) {
   if (!value) return ''
-  return new Date(value * 1000).toLocaleDateString('ru-RU', {
+  const date = new Date(value * 1000)
+  return `${date.toLocaleDateString('ru-RU', {
     day: 'numeric',
     month: 'long',
     year: 'numeric',
-  })
+  })}, ${date.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}`
+}
+
+function giftSenderName(gift: ProfileGift) {
+  if (gift.senderUserId) return tg.users[gift.senderUserId] || 'Пользователь'
+  if (gift.senderChatId) return tg.chats[gift.senderChatId]?.title || 'Канал'
+  return 'Анонимный подарок'
+}
+
+function giftSenderInitials(gift: ProfileGift) {
+  if (gift.senderUserId) return getInitials(giftSenderName(gift))
+  if (gift.senderChatId) return getInitials(giftSenderName(gift))
+  return '?'
+}
+
+function canOpenGiftSender(gift: ProfileGift) {
+  return !!gift.senderUserId
+}
+
+function openGiftSender(gift: ProfileGift) {
+  if (!gift.senderUserId) return
+  const userId = gift.senderUserId
+  viewingGift.value = null
+  tg.openUserProfile(userId)
+}
+
+function giftTooltip(gift: ProfileGift) {
+  return [giftSenderName(gift), formatGiftDate(gift.date)].filter(Boolean).join(' · ')
 }
 
 async function copyValue(value: string | undefined) {
@@ -365,14 +410,8 @@ async function copyValue(value: string | undefined) {
             </div>
 
             <!-- Stats -->
-            <div
-              v-if="commonChats || giftCount"
-              :class="['mt-3 grid gap-2', commonChats && giftCount ? 'grid-cols-2' : 'grid-cols-1']"
-            >
-              <div
-                v-if="commonChats"
-                class="rounded-2xl border border-white/[0.08] bg-white/[0.035] px-3 py-2.5"
-              >
+            <div v-if="commonChats" class="mt-3">
+              <div class="rounded-2xl border border-white/[0.08] bg-white/[0.035] px-3 py-2.5">
                 <div class="flex items-center gap-1.5 text-[10px] uppercase tracking-wide text-white/40">
                   <svg class="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <circle cx="9" cy="8" r="3.2" />
@@ -383,61 +422,69 @@ async function copyValue(value: string | undefined) {
                 </div>
                 <div class="mt-1 text-[18px] font-semibold leading-none text-white">{{ commonChats }}</div>
               </div>
-              <div
-                v-if="giftCount"
-                class="rounded-2xl border border-[#f7b733]/15 bg-[#f7b733]/[0.06] px-3 py-2.5"
-              >
-                <div class="flex items-center gap-1.5 text-[10px] uppercase tracking-wide text-[#ffd479]/70">
-                  <svg class="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <rect x="3" y="8" width="18" height="13" rx="2" />
-                    <path d="M3 12h18M12 8v13M12 8c-1.5-3-4-3.5-5-2s.5 3 5 2zM12 8c1.5-3 4-3.5 5-2s-.5 3-5 2z" stroke-linejoin="round" />
-                  </svg>
-                  Подарки
-                </div>
-                <div class="mt-1 text-[18px] font-semibold leading-none text-[#ffd479]">{{ giftCount }}</div>
-              </div>
             </div>
 
-            <!-- Gifts -->
-            <div v-if="tg.profileGifts.length || tg.profileGiftsLoading" class="mt-4">
-              <div class="mb-2 flex items-center justify-between">
-                <div class="flex items-center gap-1.5 text-[11px] uppercase tracking-wide text-white/40">
-                  Подарки
-                  <span v-if="tg.profileGifts.length" class="rounded-full bg-white/[0.07] px-1.5 py-0.5 text-[9px] text-white/50">
-                    {{ tg.profileGifts.length }}
+            <!-- Gifts: count, history and details in a single card -->
+            <div
+              v-if="showGifts"
+              class="mt-4 overflow-hidden rounded-2xl border border-[#f7b733]/15 bg-gradient-to-b from-[#f7b733]/[0.08] to-white/[0.02]"
+            >
+              <div class="flex items-center justify-between gap-2 px-3.5 pb-2.5 pt-3">
+                <div class="flex min-w-0 items-center gap-2.5">
+                  <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#f7b733] to-[#fc4a1a] text-[15px] shadow-[0_4px_12px_rgba(252,74,26,0.25)]">
+                    🎁
                   </span>
+                  <div class="min-w-0">
+                    <div class="text-[12px] font-semibold text-white">Подарки</div>
+                    <div class="truncate text-[10.5px] text-[#ffd479]/80">{{ giftCountLabel }}</div>
+                  </div>
                 </div>
                 <button
                   v-if="!isMe"
                   type="button"
-                  class="text-[11px] font-medium text-[#ffd479] transition hover:text-[#ffe3a3]"
+                  class="shrink-0 rounded-full border border-[#f7b733]/30 bg-[#f7b733]/10 px-2.5 py-1 text-[10.5px] font-semibold text-[#ffd479] transition hover:border-[#f7b733]/50 hover:bg-[#f7b733]/15"
                   @click="openGiftPicker"
                 >
                   Подарить
                 </button>
               </div>
-              <div v-if="tg.profileGiftsLoading" class="grid grid-cols-4 gap-2">
-                <div v-for="i in 4" :key="i" class="aspect-square animate-pulse rounded-2xl bg-white/[0.06]" />
-              </div>
-              <div v-else class="grid grid-cols-4 gap-2">
-                <button
-                  v-for="gift in tg.profileGifts"
-                  :key="gift.id"
-                  type="button"
-                  class="group relative flex aspect-square items-center justify-center overflow-hidden rounded-2xl border border-white/10 ring-1 ring-inset ring-white/[0.04] transition duration-200 hover:scale-[1.05] hover:border-white/20"
-                  :style="giftStyle(gift)"
-                  title="Подарок"
-                  @click="viewingGift = gift"
+
+              <div class="px-3.5 pb-3.5">
+                <div v-if="tg.profileGiftsLoading" class="grid grid-cols-4 gap-2">
+                  <div v-for="i in 4" :key="i" class="aspect-square animate-pulse rounded-2xl bg-white/[0.06]" />
+                </div>
+                <div
+                  v-else-if="tg.profileGifts.length === 0"
+                  class="rounded-xl border border-dashed border-white/10 bg-black/10 px-3 py-3 text-center text-[11px] leading-relaxed text-white/40"
                 >
-                  <span class="pointer-events-none absolute -top-6 left-1/2 h-12 w-12 -translate-x-1/2 rounded-full bg-white/25 blur-xl opacity-0 transition group-hover:opacity-100" />
-                  <img
-                    v-if="giftImage(gift.thumbFileId)"
-                    :src="giftImage(gift.thumbFileId)"
-                    :alt="gift.emoji"
-                    class="relative h-9 w-9 object-contain drop-shadow"
-                  />
-                  <span v-else class="relative text-2xl drop-shadow">{{ gift.emoji }}</span>
-                </button>
+                  {{ isMe ? 'Пока нет подарков. Когда их подарят, здесь появится история: кто, когда и с каким пожеланием.' : 'Подарков пока нет.' }}
+                </div>
+                <div v-else class="grid grid-cols-4 gap-2">
+                  <button
+                    v-for="gift in tg.profileGifts"
+                    :key="gift.id"
+                    type="button"
+                    class="group relative flex aspect-square items-center justify-center overflow-hidden rounded-2xl border border-white/10 ring-1 ring-inset ring-white/[0.04] transition duration-200 hover:scale-[1.05] hover:border-white/20"
+                    :style="giftStyle(gift)"
+                    :title="giftTooltip(gift)"
+                    @click="viewingGift = gift"
+                  >
+                    <span class="pointer-events-none absolute -top-6 left-1/2 h-12 w-12 -translate-x-1/2 rounded-full bg-white/25 blur-xl opacity-0 transition group-hover:opacity-100" />
+                    <img
+                      v-if="giftImage(gift.thumbFileId)"
+                      :src="giftImage(gift.thumbFileId)"
+                      :alt="gift.emoji"
+                      class="relative h-9 w-9 object-contain drop-shadow"
+                    />
+                    <span v-else class="relative text-2xl drop-shadow">{{ gift.emoji }}</span>
+                  </button>
+                </div>
+                <p
+                  v-if="tg.profileGifts.length > 0"
+                  class="mt-2.5 text-[10px] leading-relaxed text-white/35"
+                >
+                  Нажми на подарок, чтобы увидеть, кто и когда его подарил.
+                </p>
               </div>
             </div>
 
@@ -451,7 +498,7 @@ async function copyValue(value: string | undefined) {
               </div>
               <p
                 v-if="tg.profile.bio"
-                class="mt-1.5 whitespace-pre-wrap break-words text-[13px] leading-relaxed text-white/85"
+                class="text-selectable mt-1.5 whitespace-pre-wrap break-words text-[13px] leading-relaxed text-white/85"
               >
                 {{ tg.profile.bio }}
               </p>
@@ -487,26 +534,74 @@ async function copyValue(value: string | undefined) {
         class="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 p-6 backdrop-blur-sm"
         @click.self="viewingGift = null"
       >
-        <div class="w-full max-w-[300px] rounded-3xl border border-white/12 bg-[#1a1a20] p-5 text-center shadow-2xl">
+        <div class="w-full max-w-[320px] rounded-3xl border border-white/12 bg-[#1a1a20] p-5 text-center shadow-2xl">
           <div
-            class="mx-auto flex h-32 w-32 items-center justify-center rounded-full border border-white/10 shadow-inner"
+            class="mx-auto flex h-28 w-28 items-center justify-center rounded-full border border-white/10 shadow-inner"
             :style="giftStyle(viewingGift)"
           >
             <img
               v-if="giftImage(viewingGift.thumbFileId)"
               :src="giftImage(viewingGift.thumbFileId)"
               :alt="viewingGift.emoji"
-              class="h-24 w-24 object-contain drop-shadow-xl"
+              class="h-20 w-20 object-contain drop-shadow-xl"
             />
-            <span v-else class="text-6xl drop-shadow-xl">{{ viewingGift.emoji }}</span>
+            <span v-else class="text-5xl drop-shadow-xl">{{ viewingGift.emoji }}</span>
           </div>
           <div class="mt-4 text-[16px] font-semibold text-white">Подарок</div>
-          <div v-if="viewingGift.date" class="mt-1 text-[12px] text-white/45">
-            {{ formatGiftDate(viewingGift.date) }}
+          <div class="mt-1 text-[11px] text-white/40">
+            {{ viewingGift.text ? 'С пожеланием' : 'Кто и когда подарил' }}
           </div>
+
+          <div class="mt-4 overflow-hidden rounded-2xl border border-white/[0.08] bg-white/[0.035] text-left">
+            <div class="p-3">
+              <div class="text-[10px] uppercase tracking-wide text-white/40">Кто подарил</div>
+              <button
+                v-if="canOpenGiftSender(viewingGift)"
+                type="button"
+                class="mt-2 flex w-full items-center gap-2.5 rounded-xl text-left transition hover:bg-white/[0.04]"
+                title="Открыть профиль отправителя"
+                @click="openGiftSender(viewingGift)"
+              >
+                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#64d2ff]/30 to-[#0a84ff]/25 text-[11px] font-semibold text-[#bfe8ff]">
+                  {{ giftSenderInitials(viewingGift) }}
+                </span>
+                <span class="min-w-0 flex-1">
+                  <span class="block truncate text-[13px] font-medium text-white">{{ giftSenderName(viewingGift) }}</span>
+                  <span class="block text-[10px] text-[#64d2ff]/80">Открыть профиль</span>
+                </span>
+                <svg class="h-3.5 w-3.5 shrink-0 text-white/30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M9 6l6 6-6 6" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </button>
+              <div v-else class="mt-2 flex items-center gap-2.5">
+                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/[0.06] text-[11px] font-semibold text-white/50">?</span>
+                <span class="min-w-0 flex-1">
+                  <span class="block truncate text-[13px] font-medium text-white/85">{{ giftSenderName(viewingGift) }}</span>
+                  <span class="block text-[10px] text-white/35">
+                    {{ viewingGift.senderChatId ? 'Подарок от канала' : 'Отправитель скрыт' }}
+                  </span>
+                </span>
+              </div>
+            </div>
+
+            <div class="border-t border-white/[0.06] px-3 py-2.5">
+              <div class="text-[10px] uppercase tracking-wide text-white/40">Когда</div>
+              <div class="mt-0.5 text-[12.5px] text-white/85">
+                {{ formatGiftDate(viewingGift.date) || 'Дата неизвестна' }}
+              </div>
+            </div>
+
+            <div v-if="viewingGift.text" class="border-t border-white/[0.06] px-3 py-2.5">
+              <div class="text-[10px] uppercase tracking-wide text-white/40">Пожелание</div>
+              <p class="text-selectable mt-1 whitespace-pre-wrap break-words text-[12.5px] leading-relaxed text-white/80">
+                {{ viewingGift.text }}
+              </p>
+            </div>
+          </div>
+
           <button
             type="button"
-            class="mt-5 w-full rounded-2xl bg-white/[0.08] py-2 text-[13px] font-medium text-white/80 transition hover:bg-white/12"
+            class="mt-4 w-full rounded-2xl bg-white/[0.08] py-2 text-[13px] font-medium text-white/80 transition hover:bg-white/12"
             @click="viewingGift = null"
           >
             Закрыть

@@ -25,6 +25,13 @@
   --wails-draggable: no-drag;
 }
 
+/* Text that must stay selectable/copyable inside the non-selectable app shell */
+.text-selectable {
+  -webkit-user-select: text;
+  user-select: text;
+  cursor: text;
+}
+
 /* iOS / macOS Frosted Glass */
 .ios-glass {
   background: rgba(28, 28, 32, 0.62);
